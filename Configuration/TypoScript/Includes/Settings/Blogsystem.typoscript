@@ -116,6 +116,8 @@ plugin.tx_t3extblog {
 					cookie = 2
 					# Checks if the comment text contains at least one link
 					link = 4
+					# Checks for duplicate text in text, title, author
+					duplicate = 5
 				}
 
 				# Throttle new comment requests by IP address

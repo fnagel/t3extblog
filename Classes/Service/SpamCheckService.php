@@ -9,10 +9,10 @@ namespace FelixNagel\T3extblog\Service;
  * LICENSE.txt file that was distributed with this source code.
  */
 
+use FelixNagel\T3extblog\Event;
 use FelixNagel\T3extblog\Utility\FrontendUtility;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use TYPO3\CMS\Core\Utility\ArrayUtility;
-use FelixNagel\T3extblog\Event;
 
 /**
  * Handles spam check.
@@ -58,11 +58,16 @@ class SpamCheckService implements SpamCheckServiceInterface
             $spamPoints += (int) $settings['userAgent'];
         }
 
+        $comment = $request->getParsedBody()['tx_t3extblog_blogsystem']['newComment'] ?? [];
+
         if (isset($settings['link']) && $settings['link'] &&
-            ($comment = $request->getParsedBody()['tx_t3extblog_blogsystem']) &&
-            isset($comment['newComment']['text']) && $this->checkTextForLinks($comment['newComment']['text'])
+            isset($comment['text']) && $this->checkTextForLinks($comment['text'])
         ) {
             $spamPoints += (int) $settings['link'];
+        }
+
+        if (isset($settings['duplicate']) && $settings['duplicate'] && $this->checkForDuplicateStrings($comment)) {
+            $spamPoints += (int) $settings['duplicate'];
         }
 
         /** @var Event\SpamCheckEvent $event */
@@ -100,5 +105,16 @@ class SpamCheckService implements SpamCheckServiceInterface
     protected function checkTextForLinks(string $string): bool
     {
         return preg_match('/(.*)(:)(\/\/)?(.*)(\..*)?/', $string) > 0;
+    }
+
+    protected function checkForDuplicateStrings(array $comment): bool
+    {
+        $duplicateFields = [
+            $comment['author'],
+            $comment['title'],
+            $comment['text'],
+        ];
+
+        return count($duplicateFields) !== count(array_unique($duplicateFields));
     }
 }
