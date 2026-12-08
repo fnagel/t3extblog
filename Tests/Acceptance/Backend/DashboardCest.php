@@ -45,7 +45,7 @@ final class DashboardCest
 
     /**
      * Clicking the "Add widget" button opens a dialog that contains the
-     * t3extblog widget group (displayed as "Blog") inside the shadow DOM.
+     * t3extblog widget group (displayed as "Blog").
      */
     #[Depends('dashboardModuleLoads')]
     public function blogWidgetGroupIsAvailable(BackendTester $I): void
@@ -59,16 +59,12 @@ final class DashboardCest
         $I->switchToMainFrame();
         $I->waitForElementVisible('.modal', 10);
 
-        // The widget groups are rendered inside the shadow DOM of typo3-backend-new-record-wizard.
-        // Use JS to verify the "t3extblog" group navigation button exists.
-        $I->waitForJS(
-            'return document.querySelector(".modal typo3-backend-new-record-wizard")'
-            . '?.shadowRoot?.querySelector("button[data-identifier=t3extblog]") !== null',
-            10
-        );
+        // The widget groups are rendered in the light DOM of typo3-backend-new-record-wizard
+        // (createRenderRoot returns `this`, so there is no shadow DOM).
+        $I->waitForElement('.modal typo3-backend-new-record-wizard button[data-identifier="t3extblog"]', 10);
 
-        // Close the modal
-        $I->click('.modal .btn-default');
+        // Close the modal (the wizard contains further, hidden .btn-default buttons like the navigation toggle)
+        $I->click('.modal .modal-footer button[name="cancel"]');
         $I->waitForElementNotVisible('.modal', 10);
     }
 
