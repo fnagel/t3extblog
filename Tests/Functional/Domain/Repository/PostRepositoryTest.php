@@ -38,6 +38,16 @@ final class PostRepositoryTest extends AbstractRepositoryTestCase
     }
 
     #[Test]
+    public function findByUidMapsCreationDate(): void
+    {
+        // Extbase only maps properties with a TCA column, the ctrl "crdate" setting is not enough
+        $post = $this->getRepository()->findByUid(2);
+
+        self::assertInstanceOf(\DateTime::class, $post->getCrdate());
+        self::assertSame(1741392000, $post->getCrdate()->getTimestamp());
+    }
+
+    #[Test]
     public function findByUidReturnsNullForNonExistentPost(): void
     {
         $post = $this->getRepository()->findByUid(999);

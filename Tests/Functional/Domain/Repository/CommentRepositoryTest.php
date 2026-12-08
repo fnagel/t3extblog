@@ -11,6 +11,7 @@ namespace FelixNagel\T3extblog\Tests\Functional\Domain\Repository;
  * LICENSE.txt file that was distributed with this source code.
  */
 
+use Doctrine\DBAL\ParameterType;
 use FelixNagel\T3extblog\Domain\Model\Comment;
 use FelixNagel\T3extblog\Domain\Repository\AbstractRepository;
 use FelixNagel\T3extblog\Domain\Repository\AbstractSubscriberRepository;
@@ -18,6 +19,7 @@ use FelixNagel\T3extblog\Domain\Repository\CommentRepository;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Core\Database\ConnectionPool;
+use TYPO3\CMS\Extbase\Persistence\PersistenceManagerInterface;
 
 #[CoversClass(CommentRepository::class)]
 #[CoversClass(AbstractSubscriberRepository::class)]
@@ -163,5 +165,29 @@ final class CommentRepositoryTest extends AbstractRepositoryTestCase
 
         // After: only uid=2 remains pending
         self::assertSame(1, $this->getRepository()->countPendingByPost($post));
+    }
+
+    #[Test]
+    public function removeCommentPersistsDeletedFlag(): void
+    {
+        $post = $this->getPost(1);
+        $comment = $this->getRepository()->findByUid(1);
+        self::assertInstanceOf(Comment::class, $comment);
+
+        // Extbase only persists properties with a TCA column, the ctrl "delete" setting is not enough
+        $post->removeComment($comment);
+        $this->get(PersistenceManagerInterface::class)->persistAll();
+
+        $queryBuilder = $this->get(ConnectionPool::class)->getQueryBuilderForTable('tx_t3blog_com');
+        // Read the raw row regardless of hidden/deleted state
+        $queryBuilder->getRestrictions()->removeAll();
+        $deleted = $queryBuilder
+            ->select('deleted')
+            ->from('tx_t3blog_com')
+            ->where($queryBuilder->expr()->eq('uid', $queryBuilder->createNamedParameter(1, ParameterType::INTEGER)))
+            ->executeQuery()
+            ->fetchOne();
+
+        self::assertSame(1, (int)$deleted);
     }
 }
