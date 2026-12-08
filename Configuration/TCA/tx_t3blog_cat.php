@@ -31,14 +31,19 @@ return [
         ],
     ],
     'columns' => [
+        // System columns need to be configured for Extbase to map / persist them
         'crdate' => [
+            'label' => 'LLL:EXT:core/Resources/Private/Language/locallang_general.xlf:LGL.creationDate',
             'config' => [
-                'type' => 'passthrough',
+                'type' => 'datetime',
+                'default' => 0,
             ],
         ],
         'tstamp' => [
+            'label' => 'LLL:EXT:core/Resources/Private/Language/locallang_general.xlf:LGL.timestamp',
             'config' => [
-                'type' => 'passthrough',
+                'type' => 'datetime',
+                'default' => 0,
             ],
         ],
         'deleted' => [
