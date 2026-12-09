@@ -25,8 +25,8 @@ plugin.tx_t3extblog.settings {
 			isHumanCheckbox = 7
 			# Hidden honeypot fields
 			honeypot = 3
-			# Checks for useragent
-			userAgent = 5
+			# Checks for browser headers: User-Agent, Accept-Language, Origin / Referer, Sec-Fetch-Site
+			browser = 5
 			# Checks if client has FE user cookie
 			cookie = 2
 		}

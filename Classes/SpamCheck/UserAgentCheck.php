@@ -14,6 +14,9 @@ use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 
 /**
  * Checks if the client sends a user agent.
+ *
+ * @todo Remove this in next major version!
+ * @deprecated
  */
 #[AutoconfigureTag(name: 't3extblog.spam_check')]
 class UserAgentCheck implements SpamCheckInterface
@@ -25,6 +28,13 @@ class UserAgentCheck implements SpamCheckInterface
 
     public function isSpam(ServerRequestInterface $request, array $settings): bool
     {
+        // Only called if SPAM points are configured for this check
+        trigger_error(
+            'The "userAgent" SPAM check setting is deprecated and will be removed.'
+            . ' Use the "browser" SPAM check setting instead, which includes the user agent check.',
+            E_USER_DEPRECATED
+        );
+
         return $request->getHeaderLine('User-Agent') === '';
     }
 }

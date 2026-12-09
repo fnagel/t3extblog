@@ -30,7 +30,7 @@ final class SpamCheckServiceTest extends AbstractFunctionalTestCase
     #[Test]
     public function allTaggedSpamChecksAreProcessed(): void
     {
-        // Every check fails: no honeypot fields, no checkbox, no cookie, no user agent, link and duplicate text
+        // Every check fails: no honeypot fields, no checkbox, no cookie, no browser headers, link and duplicate text
         $GLOBALS['TYPO3_REQUEST'] = (new ServerRequest('http://example.com/', 'POST'))
             ->withParsedBody([
                 'tx_t3extblog_blogsystem' => [
@@ -42,15 +42,15 @@ final class SpamCheckServiceTest extends AbstractFunctionalTestCase
                 ],
             ]);
 
-        // Powers of two, so the sum shows which checks were processed
+        // Powers of two, so the sum shows which checks were processed (deprecated "userAgent" check is skipped)
         $result = $this->get(SpamCheckServiceInterface::class)->process([
             'enable' => 1,
             'honeypot' => 1,
             'isHumanCheckbox' => 2,
             'cookie' => 4,
-            'userAgent' => 8,
-            'link' => 16,
-            'duplicate' => 32,
+            'link' => 8,
+            'duplicate' => 16,
+            'browser' => 32,
         ]);
 
         self::assertSame(63, $result);
