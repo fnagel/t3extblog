@@ -11,163 +11,149 @@ namespace FelixNagel\T3extblog\Tests\Unit\Service;
  * LICENSE.txt file that was distributed with this source code.
  */
 
+use FelixNagel\T3extblog\Event\SpamCheckEvent;
 use FelixNagel\T3extblog\Service\SpamCheckService;
+use FelixNagel\T3extblog\SpamCheck\SpamCheckInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\MockObject\MockObject;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use TYPO3\CMS\Core\Http\ServerRequest;
 use TYPO3\TestingFramework\Core\Unit\UnitTestCase;
 
 #[CoversClass(SpamCheckService::class)]
 final class SpamCheckServiceTest extends UnitTestCase
 {
-    private SpamCheckService $subject;
+    private EventDispatcherInterface&MockObject $eventDispatcherMock;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->subject = new SpamCheckService(
-            $this->createMock(EventDispatcherInterface::class)
+        $this->eventDispatcherMock = $this->createMock(EventDispatcherInterface::class);
+        $this->eventDispatcherMock->method('dispatch')->willReturnArgument(0);
+
+        $GLOBALS['TYPO3_REQUEST'] = (new ServerRequest('http://example.com/', 'POST'))
+            ->withQueryParams(['tx_t3extblog' => ['human' => '1', 'author' => 'query']])
+            ->withParsedBody(['tx_t3extblog' => ['author' => '']]);
+    }
+
+    protected function tearDown(): void
+    {
+        unset($GLOBALS['TYPO3_REQUEST']);
+        parent::tearDown();
+    }
+
+    #[Test]
+    public function processReturnsZeroWhenSpamCheckIsDisabled(): void
+    {
+        $check = $this->createMock(SpamCheckInterface::class);
+        $check->method('getIdentifier')->willReturn('foo');
+        $check->expects(self::never())->method('isSpam');
+        $this->eventDispatcherMock->expects(self::never())->method('dispatch');
+
+        $result = $this->createSubject($check)->process(['enable' => false, 'foo' => 5]);
+
+        self::assertSame(0, $result);
+    }
+
+    #[Test]
+    public function processSumsUpPointsOfChecksDetectingSpam(): void
+    {
+        $this->eventDispatcherMock->expects(self::once())->method('dispatch');
+
+        $result = $this->createSubject(
+            $this->createCheck('foo', true),
+            $this->createCheck('bar', false),
+            $this->createCheck('baz', true),
+        )->process(['enable' => true, 'foo' => 3, 'bar' => 5, 'baz' => '4']);
+
+        self::assertSame(7, $result);
+    }
+
+    #[Test]
+    public function processSupportsNegativePoints(): void
+    {
+        $result = $this->createSubject(
+            $this->createCheck('foo', true),
+            $this->createCheck('bar', true),
+        )->process(['enable' => true, 'foo' => 6, 'bar' => -4]);
+
+        self::assertSame(2, $result);
+    }
+
+    #[Test]
+    public function processSkipsDisabledAndUnconfiguredChecks(): void
+    {
+        $disabledCheck = $this->createMock(SpamCheckInterface::class);
+        $disabledCheck->method('getIdentifier')->willReturn('foo');
+        $disabledCheck->expects(self::never())->method('isSpam');
+
+        $unconfiguredCheck = $this->createMock(SpamCheckInterface::class);
+        $unconfiguredCheck->method('getIdentifier')->willReturn('bar');
+        $unconfiguredCheck->expects(self::never())->method('isSpam');
+
+        $result = $this->createSubject($disabledCheck, $unconfiguredCheck)->process(['enable' => true, 'foo' => 0]);
+
+        self::assertSame(0, $result);
+    }
+
+    #[Test]
+    public function processPassesRequestAndSettingsToChecks(): void
+    {
+        $settings = ['enable' => true, 'foo' => 1];
+
+        $check = $this->createMock(SpamCheckInterface::class);
+        $check->method('getIdentifier')->willReturn('foo');
+        $check->expects(self::once())->method('isSpam')
+            ->with(self::identicalTo($GLOBALS['TYPO3_REQUEST']), $settings)
+            ->willReturn(true);
+
+        self::assertSame(1, $this->createSubject($check)->process($settings));
+    }
+
+    #[Test]
+    public function processPassesMergedArgumentsAndSettingsToEvent(): void
+    {
+        $settings = ['enable' => true, 'foo' => 1];
+
+        $this->eventDispatcherMock->expects(self::once())->method('dispatch')
+            ->with(self::callback(
+                static fn (SpamCheckEvent $event): bool => $event->getArguments() === ['human' => '1', 'author' => '']
+                    && $event->getSettings() === $settings
+                    && $event->getSpamPoints() === 1
+            ));
+
+        $this->createSubject($this->createCheck('foo', true))->process($settings);
+    }
+
+    #[Test]
+    public function processReturnsSpamPointsModifiedByEvent(): void
+    {
+        $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
+        $eventDispatcher->method('dispatch')->willReturnCallback(
+            static function (SpamCheckEvent $event): SpamCheckEvent {
+                $event->setSpamPoints($event->getSpamPoints() + 10);
+                return $event;
+            }
         );
+
+        $result = (new SpamCheckService($eventDispatcher, [$this->createCheck('foo', true)]))
+            ->process(['enable' => true, 'foo' => 3]);
+
+        self::assertSame(13, $result);
     }
 
-    // --- checkHoneyPotFields ---
-
-    #[Test]
-    public function honeypotPassesWhenAllFieldsAreEmptyAndTimestampIsCorrect(): void
+    private function createSubject(SpamCheckInterface ...$checks): SpamCheckService
     {
-        $result = $this->callCheckHoneyPotFields([
-            'author'    => '',
-            'link'      => '',
-            'text'      => '',
-            'timestamp' => '1368283172',
-        ]);
-
-        self::assertTrue($result);
+        return new SpamCheckService($this->eventDispatcherMock, $checks);
     }
 
-    #[Test]
-    public function honeypotFailsWhenAuthorFieldIsFilled(): void
+    private function createCheck(string $identifier, bool $isSpam): SpamCheckInterface
     {
-        $result = $this->callCheckHoneyPotFields([
-            'author'    => 'Bot Name',
-            'link'      => '',
-            'text'      => '',
-            'timestamp' => '1368283172',
-        ]);
+        $check = $this->createStub(SpamCheckInterface::class);
+        $check->method('getIdentifier')->willReturn($identifier);
+        $check->method('isSpam')->willReturn($isSpam);
 
-        self::assertFalse($result);
-    }
-
-    #[Test]
-    public function honeypotFailsWhenLinkFieldIsFilled(): void
-    {
-        $result = $this->callCheckHoneyPotFields([
-            'author'    => '',
-            'link'      => 'http://spam.example.com',
-            'text'      => '',
-            'timestamp' => '1368283172',
-        ]);
-
-        self::assertFalse($result);
-    }
-
-    #[Test]
-    public function honeypotFailsWhenTextFieldIsFilled(): void
-    {
-        $result = $this->callCheckHoneyPotFields([
-            'author'    => '',
-            'link'      => '',
-            'text'      => 'Spam text',
-            'timestamp' => '1368283172',
-        ]);
-
-        self::assertFalse($result);
-    }
-
-    #[Test]
-    public function honeypotFailsWhenTimestampIsWrong(): void
-    {
-        $result = $this->callCheckHoneyPotFields([
-            'author'    => '',
-            'link'      => '',
-            'text'      => '',
-            'timestamp' => '9999999999',
-        ]);
-
-        self::assertFalse($result);
-    }
-
-    #[Test]
-    public function honeypotFailsWhenAuthorFieldIsMissing(): void
-    {
-        $result = $this->callCheckHoneyPotFields([
-            'link'      => '',
-            'text'      => '',
-            'timestamp' => '1368283172',
-        ]);
-
-        self::assertFalse($result);
-    }
-
-    // --- checkTextForLinks ---
-
-    #[Test]
-    #[DataProvider('provideTextsWithLinks')]
-    public function textWithLinkIsDetected(string $text): void
-    {
-        $result = $this->callCheckTextForLinks($text);
-
-        self::assertTrue($result);
-    }
-
-    public static function provideTextsWithLinks(): array
-    {
-        return [
-            'http url'    => ['Check out http://example.com for more'],
-            'https url'   => ['Visit https://example.com today'],
-            'bare scheme' => ['See ftp://files.example.com'],
-            'uppercase'   => ['Visit HTTPS://EXAMPLE.COM today'],
-            'www'         => ['Visit www.example.com today'],
-            'bbcode'      => ['[url=https://example.com]cheap stuff[/url]'],
-            'html anchor' => ['<a href="https://example.com">cheap stuff</a>'],
-        ];
-    }
-
-    #[Test]
-    #[DataProvider('provideTextsWithoutLinks')]
-    public function textWithoutLinkIsNotDetected(string $text): void
-    {
-        $result = $this->callCheckTextForLinks($text);
-
-        self::assertFalse($result);
-    }
-
-    public static function provideTextsWithoutLinks(): array
-    {
-        return [
-            'plain text'         => ['Just a normal comment without any links'],
-            'empty string'       => [''],
-            'email address'      => ['Contact me at user@example.com'],
-            'colon'              => ['Note: this is a normal comment.'],
-            'time'               => ['See you at 10:30 tomorrow.'],
-            'emoticon'           => ['Great post :-)'],
-            'domain without www' => ['I read it on example.com'],
-            'word ending in www' => ['Awww. Thanks!'],
-        ];
-    }
-
-    // --- helpers ---
-
-    protected function callCheckHoneyPotFields(array $arguments): bool
-    {
-        $method = new \ReflectionMethod($this->subject, 'checkHoneyPotFields');
-        return $method->invoke($this->subject, $arguments);
-    }
-
-    protected function callCheckTextForLinks(string $text): bool
-    {
-        $method = new \ReflectionMethod($this->subject, 'checkTextForLinks');
-        return $method->invoke($this->subject, $text);
+        return $check;
     }
 }
