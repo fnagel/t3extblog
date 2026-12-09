@@ -104,7 +104,7 @@ class SpamCheckService implements SpamCheckServiceInterface
 
     protected function checkTextForLinks(string $string): bool
     {
-        return preg_match('/(.*)(:)(\/\/)?(.*)(\..*)?/', $string) > 0;
+        return preg_match('#\b(https?://|ftp://|www\.)#i', $string) > 0;
     }
 
     protected function checkForDuplicateStrings(array $comment): bool
