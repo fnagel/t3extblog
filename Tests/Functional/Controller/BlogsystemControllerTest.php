@@ -81,6 +81,33 @@ final class BlogsystemControllerTest extends AbstractControllerTestCase
     }
 
     #[Test]
+    public function showActionRendersCompletionTimeFieldAndScript(): void
+    {
+        $body = (string)$this->executeFrontendSubRequest($this->buildShowRequest())->getBody();
+
+        self::assertStringContainsString('<input type="hidden" name="tx_t3extblog[token]" value="">', $body);
+        self::assertMatchesRegularExpression(
+            '#<script(?=[^>]* defer="defer")[^>]* src="[^"]*/Resources/Public/JavaScript/Form\.js[^"]*"#',
+            $body
+        );
+    }
+
+    #[Test]
+    public function showActionDoesNotRenderCompletionTimeFieldAndScriptWhenDisabled(): void
+    {
+        $this->addTypoScriptToTemplateRecord(
+            1,
+            'plugin.tx_t3extblog.settings.blogsystem.comments.spamCheck.completionTime = 0'
+        );
+
+        $body = (string)$this->executeFrontendSubRequest($this->buildShowRequest())->getBody();
+
+        self::assertStringContainsString('tx_t3extblog[human]', $body, 'Comment form is not rendered');
+        self::assertStringNotContainsString('tx_t3extblog[token]', $body);
+        self::assertStringNotContainsString('Form.js', $body);
+    }
+
+    #[Test]
     public function categoryActionReturns200(): void
     {
         $response = $this->executeFrontendSubRequest(
@@ -178,5 +205,13 @@ final class BlogsystemControllerTest extends AbstractControllerTestCase
         );
 
         self::assertSame(303, $response->getStatusCode());
+    }
+
+    private function buildShowRequest(): InternalRequest
+    {
+        return (new InternalRequest())
+            ->withQueryParameter('tx_t3extblog_blogsystem[controller]', 'Post')
+            ->withQueryParameter('tx_t3extblog_blogsystem[action]', 'show')
+            ->withQueryParameter('tx_t3extblog_blogsystem[post]', '1');
     }
 }

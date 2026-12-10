@@ -10,4 +10,13 @@
 	</div>
 </f:if>
 
+<f:if condition="{spamSettings.completionTime} > 0">
+	<f:comment>
+		Completion time check: Form.js writes the seconds between the first form interaction and the submit into
+		this field (see CompletionTimeCheck class). The field name is neutral on purpose.
+	</f:comment>
+	<input type="hidden" name="tx_t3extblog[token]" value="">
+	<f:asset.script identifier="t3extblog-form" src="EXT:t3extblog/Resources/Public/JavaScript/Form.js" defer="1" csp="1" />
+</f:if>
+
 </html>

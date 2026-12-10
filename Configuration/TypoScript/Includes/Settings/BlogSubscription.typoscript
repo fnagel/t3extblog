@@ -8,7 +8,7 @@ plugin.tx_t3extblog.settings {
 
 			# Limit of spam points
 			threshold {
-				# To block comment (user could  try again), 0 = disable
+				# To block comment (user could try again), 0 = disable
 				block = 6
 				# To block comment and redirect user, 0 = disable
 				redirect = 10
@@ -26,9 +26,13 @@ plugin.tx_t3extblog.settings {
 			# Hidden honeypot fields
 			honeypot = 3
 			# Checks for browser headers: User-Agent, Accept-Language, Origin / Referer, Sec-Fetch-Site
-			browser = 5
+			browser = 3
+			# Check time between first form interaction and submit (JS based)
+			completionTime = 3
+			# Minimum time in seconds for the completion time check
+			completionTimeMinimum = 3
 			# Checks if client has FE user cookie
-			cookie = 2
+			cookie = 0
 		}
 
 		# Throttle blog subscription requests by IP address

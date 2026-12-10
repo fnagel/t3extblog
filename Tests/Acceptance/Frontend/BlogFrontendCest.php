@@ -81,6 +81,8 @@ final class BlogFrontendCest
         $I->fillField('textarea[name*="[text]"]', 'This is a test comment from an acceptance test.');
         $I->checkOption('input[type="checkbox"][name*="[privacyPolicyAccepted]"]');
         $I->checkOption('input[type="checkbox"][name*="[human]"]');
+        // Respect the minimum form completion time of the SPAM check
+        $I->wait(3);
         $I->click('button.btn-primary');
 
         $I->seeInCurrentUrl('first-post');
@@ -111,6 +113,8 @@ final class BlogFrontendCest
         $I->checkOption('input[type="checkbox"][name*="[privacyPolicyAccepted]"]');
         $I->checkOption('input[type="checkbox"][name*="[human]"]');
         $I->checkOption('input[type="checkbox"][name*="[subscribe]"]');
+        // Respect the minimum form completion time of the SPAM check
+        $I->wait(3);
 
         $I->click('button.btn-primary');
 

@@ -30,7 +30,8 @@ final class SpamCheckServiceTest extends AbstractFunctionalTestCase
     #[Test]
     public function allTaggedSpamChecksAreProcessed(): void
     {
-        // Every check fails: no honeypot fields, no checkbox, no cookie, no browser headers, link and duplicate text
+        // Every check fails: no honeypot fields, no checkbox, no cookie, no browser headers, link and duplicate text,
+        // no completion time
         $GLOBALS['TYPO3_REQUEST'] = (new ServerRequest('http://example.com/', 'POST'))
             ->withParsedBody([
                 'tx_t3extblog_blogsystem' => [
@@ -51,8 +52,9 @@ final class SpamCheckServiceTest extends AbstractFunctionalTestCase
             'link' => 8,
             'duplicate' => 16,
             'browser' => 32,
+            'completionTime' => 64,
         ]);
 
-        self::assertSame(63, $result);
+        self::assertSame(127, $result);
     }
 }

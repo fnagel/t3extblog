@@ -93,7 +93,7 @@ plugin.tx_t3extblog {
 					threshold {
 						# saved but marked as spam
 						markAsSpam = 6
-						# to block comment (user could  try again), 0 = disable
+						# to block comment (user could try again), 0 = disable
 						block = 10
 						# to block comment and redirect user, 0 = disable
 						redirect = 16
@@ -111,13 +111,17 @@ plugin.tx_t3extblog {
 					# Hidden honeypot fields
 					honeypot = 3
 					# Checks for browser headers: User-Agent, Accept-Language, Origin / Referer, Sec-Fetch-Site
-					browser = 5
-					# Checks if client has FE user cookie
-					cookie = 2
+					browser = 3
 					# Checks if the comment text contains at least one link
 					link = 4
 					# Checks for duplicate text in text, title, author
-					duplicate = 5
+					duplicate = 6
+					# Check time between first form interaction and submit (JS based)
+					completionTime = 5
+					# Minimum time in seconds for the completion time check
+					completionTimeMinimum = 5
+					# Checks if client has FE user cookie
+					cookie = 0
 				}
 
 				# Throttle new comment requests by IP address
